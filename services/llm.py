@@ -9,8 +9,8 @@ OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
 # HTTP endpoint as fallback if WS is not used directly, or if they have an OpenClaw HTTP proxy
 HTTP_ENDPOINT = os.getenv("LLM_HTTP_ENDPOINT", "https://openrouter.ai/api/v1/chat/completions")
 
-def generate_summary(transcript: str, language: str = "English") -> str:
-    """Generates a structured summary from the transcript."""
+def generate_summary(transcript: str, language: str = "English", mode: str = "summary") -> str:
+    """Generates a structured insight from the transcript based on the mode."""
     system_prompt = "You are an expert YouTube research assistant. You MUST strictly follow the formatting requirements."
     
     lang_instruction = ""
@@ -21,18 +21,48 @@ def generate_summary(transcript: str, language: str = "English") -> str:
     elif language.lower() != "english":
         lang_instruction = f"IMPORTANT: You MUST write the ENTIRE response in {language}."
         
-    prompt = f"""
+    # Token Truncation logic based on mode
+    truncate_limit = 15000
+    if mode == "summary":
+        truncate_limit = 8000
+    safe_transcript = transcript[:truncate_limit]
+        
+    if mode == "summary":
+        prompt = f"""
 {lang_instruction}
 
-Summarize the following video transcript exactly in this structured format. Do not add any outside information.
+Summarize the following video transcript exactly in this structured format:
 🎥 Title
 📌 5 Key Points
 ⏱ Important Timestamps
 🧠 Core Takeaway
 
 Transcript:
-{transcript}
+{safe_transcript}
 """
+    elif mode == "deepdive":
+         prompt = f"""
+{lang_instruction}
+
+Write a highly detailed, comprehensive deep dive essay analyzing the arguments, nuances, and underlying themes of this video transcript.
+Use multiple paragraphs and rich formatting.
+
+Transcript:
+{safe_transcript}
+"""
+    elif mode == "actionpoints":
+        prompt = f"""
+{lang_instruction}
+
+Extract a strict bulleted list of 5-10 highly actionable tasks, habits, or steps a user should implement in their own life based on this video transcript.
+Format it as a clean checklist.
+
+Transcript:
+{safe_transcript}
+"""
+    else:
+        prompt = f"{lang_instruction}\n\nSummarize this transcript:\n{safe_transcript}"
+
     return _call_llm(system_prompt, [
         {"role": "user", "content": prompt}
     ])

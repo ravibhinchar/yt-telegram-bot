@@ -41,14 +41,15 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             
         transcript = result['text']
         video_id = result['video_id']
-        
         # Store session
         update_session(user_id, transcript=transcript, last_video_id=video_id, language=language)
         
-        await update.message.reply_text("Transcript fetched. Generating summary...")
+        await update.message.reply_text("Transcript fetched! Generating standard summary...")
         
-        # Generate summary
-        summary = generate_summary(transcript, language=language)
+        # Generate standard summary
+        summary = generate_summary(transcript, language=language, mode="summary")
+        update_session(user_id, add_message={"role": "assistant", "content": summary})
+        
         await update.message.reply_text(summary)
         
     else:
@@ -78,6 +79,45 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
         await update.message.reply_text(answer)
 
+async def handle_deepdive(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    session = get_session(user_id)
+    transcript = session.get('transcript')
+    
+    if not transcript:
+        await update.message.reply_text("Please send me a YouTube link first before asking for a deep dive!")
+        return
+        
+    await update.message.reply_text("Generating a comprehensive deep dive... (This might take a moment)")
+    deepdive = generate_summary(transcript, language=session.get('language', 'English'), mode="deepdive")
+    await update.message.reply_text(deepdive)
+
+async def handle_actionpoints(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    session = get_session(user_id)
+    transcript = session.get('transcript')
+    
+    if not transcript:
+        await update.message.reply_text("Please send me a YouTube link first before asking for action points!")
+        return
+        
+    await update.message.reply_text("Extracting actionable steps...")
+    actionpoints = generate_summary(transcript, language=session.get('language', 'English'), mode="actionpoints")
+    await update.message.reply_text(actionpoints)
+
+async def handle_summary_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    session = get_session(user_id)
+    transcript = session.get('transcript')
+    
+    if not transcript:
+        await update.message.reply_text("Please send me a YouTube link first!")
+        return
+        
+    await update.message.reply_text("Generating standard summary...")
+    summary = generate_summary(transcript, language=session.get('language', 'English'), mode="summary")
+    await update.message.reply_text(summary)
+
 if __name__ == '__main__':
     if not TELEGRAM_BOT_TOKEN or TELEGRAM_BOT_TOKEN == "your_telegram_bot_token_here":
         print("Please set TELEGRAM_BOT_TOKEN in .env file")
@@ -86,6 +126,9 @@ if __name__ == '__main__':
     app = ApplicationBuilder().token(TELEGRAM_BOT_TOKEN).build()
     
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("deepdive", handle_deepdive))
+    app.add_handler(CommandHandler("actionpoints", handle_actionpoints))
+    app.add_handler(CommandHandler("summary", handle_summary_command))
     app.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), handle_message))
     
     print("Bot is running...")

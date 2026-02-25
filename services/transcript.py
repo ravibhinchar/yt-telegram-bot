@@ -1,5 +1,7 @@
 import re
-from youtube_transcript_api import YouTubeTranscriptApi
+import os
+import json
+from youtube_transcript_api import YouTubeTranscriptApi, TranscriptsDisabled, NoTranscriptFound
 
 MAX_TRANSCRIPT_LENGTH = 15000  # rough limit to avoid hitting LLM context limits
 
@@ -27,9 +29,30 @@ def fetch_transcript(video_url: str) -> dict:
     video_id = extract_video_id(video_url)
     
     if not video_id:
-        return {"success": False, "error": "Invalid YouTube link."}
+        return {"success": False, "error": "That doesn't look like a valid YouTube link."}
         
+    cache_path = os.path.join("cache", f"{video_id}.json")
+    
     try:
+        # Check Cache
+        if os.path.exists(cache_path):
+            with open(cache_path, 'r', encoding='utf-8') as f:
+                transcript_data = json.load(f)
+                
+            formatted_transcript = ""
+            for entry in transcript_data:
+                start_time = int(entry['start'])
+                minutes = start_time // 60
+                seconds = start_time % 60
+                text = entry['text'].replace('\n', ' ')
+                formatted_transcript += f"[{minutes:02d}:{seconds:02d}] {text}\n"
+                
+            return {
+                "success": True, 
+                "text": formatted_transcript, 
+                "video_id": video_id
+            }
+
         # Fetch the transcript
         api = YouTubeTranscriptApi()
         transcript_list = api.list(video_id)
@@ -41,11 +64,19 @@ def fetch_transcript(video_url: str) -> dict:
             # Let it pick the very first transcript available natively
             transcript = list(transcript_list)[0]
                 
-        transcript_data = transcript.fetch()
+        raw_transcript_data = transcript.fetch()
+        
+        # Save to Cache
+        try:
+            with open(cache_path, 'w', encoding='utf-8') as f:
+                dict_list = [{"text": e.text, "start": e.start, "duration": e.duration} for e in raw_transcript_data]
+                json.dump(dict_list, f, ensure_ascii=False)
+        except Exception:
+            pass
         
         # Format with timestamps
         formatted_transcript = ""
-        for entry in transcript_data:
+        for entry in raw_transcript_data:
             start_time = int(entry.start)
             minutes = start_time // 60
             seconds = start_time % 60
@@ -61,6 +92,9 @@ def fetch_transcript(video_url: str) -> dict:
             
         return {"success": True, "text": formatted_transcript, "video_id": video_id}
         
+    except TranscriptsDisabled:
+        return {"success": False, "error": "Subtitles are disabled by the creator for this video."}
+    except NoTranscriptFound:
+        return {"success": False, "error": "No transcript available for this video."}
     except Exception as e:
-        # includes TranscriptsDisabled, NoTranscriptFound
-        return {"success": False, "error": "Transcript not available."}
+        return {"success": False, "error": f"Failed to fetch transcript: {str(e)}"}
