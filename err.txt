@@ -1,0 +1,47 @@
+﻿python.exe : Traceback 
+(most recent call 
+last):
+At line:1 char:1
++ & "c:\Users\Ravindra 
+Bhinchar\Desktop\youtub
+e_Bot\.venv\Scripts\pyt
+ho ...
++ ~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~
+~~
+    + CategoryInfo     
+         : NotSpecifi  
+  ed: (Traceback (mo   
+ st recent call las    
+t)::String) [], Re    
+moteException
+    + FullyQualifiedEr 
+   rorId : NativeComm  
+  andError
+ 
+  File "<string>", 
+line 1, in <module>
+    import traceback; 
+import runpy; runpy.run
+_path('bot.py')
+                       
+             ~~~~~~~~~~
+~~~~^^^^^^^^^^
+  File "<frozen 
+runpy>", line 286, in 
+run_path
+  File "<frozen 
+runpy>", line 259, in 
+_get_code_from_file
+  File "bot.py", line 
+12
+    TELEGRAM_BOT_TOKEN 
+= os.getenv(\"TELEGRAM_
+BOT_TOKEN\")
+                       
+             ^
+SyntaxError: 
+unexpected character 
+after line 
+continuation character
